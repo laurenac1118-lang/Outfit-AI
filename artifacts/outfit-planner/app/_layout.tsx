@@ -15,10 +15,16 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { WardrobeProvider } from "@/context/WardrobeContext";
+import { setBaseUrl } from "@workspace/api-client-react";
 
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
+
+// Set API base URL for Expo — required since the app runs outside the web proxy
+if (process.env.EXPO_PUBLIC_DOMAIN) {
+  setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
+}
 
 function RootLayoutNav() {
   return (
@@ -26,6 +32,7 @@ function RootLayoutNav() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="add-item" options={{ headerShown: false, presentation: "modal" }} />
       <Stack.Screen name="item/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="outfit/[id]" options={{ headerShown: false }} />
     </Stack>
   );
 }

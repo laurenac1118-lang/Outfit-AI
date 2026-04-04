@@ -16,13 +16,17 @@ function NativeTabLayout() {
         <Icon sf={{ default: "house", selected: "house.fill" }} />
         <Label>Home</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="wardrobe">
+      <NativeTabs.Trigger name="closet">
         <Icon sf={{ default: "tshirt", selected: "tshirt.fill" }} />
-        <Label>Wardrobe</Label>
+        <Label>Closet</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="outfits">
+      <NativeTabs.Trigger name="generate">
         <Icon sf={{ default: "sparkles", selected: "sparkles" }} />
-        <Label>Outfits</Label>
+        <Label>Generate</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="saved">
+        <Icon sf={{ default: "bookmark", selected: "bookmark.fill" }} />
+        <Label>Saved</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -58,10 +62,7 @@ function ClassicTabLayout() {
             />
           ) : isWeb ? (
             <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: colors.background },
-              ]}
+              style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}
             />
           ) : null,
       }}
@@ -79,9 +80,9 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="wardrobe"
+        name="closet"
         options={{
-          title: "Wardrobe",
+          title: "Closet",
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="tshirt" tintColor={color} size={24} />
@@ -91,14 +92,26 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="outfits"
+        name="generate"
         options={{
-          title: "Outfits",
+          title: "Generate",
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="sparkles" tintColor={color} size={24} />
             ) : (
               <Ionicons name="sparkles-outline" size={22} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="saved"
+        options={{
+          title: "Saved",
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="bookmark" tintColor={color} size={24} />
+            ) : (
+              <Ionicons name="bookmark-outline" size={22} color={color} />
             ),
         }}
       />

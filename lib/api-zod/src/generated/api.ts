@@ -14,3 +14,19 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Extracts image, title, and metadata from a product URL
+ * @summary Scrape product URL
+ */
+export const ScrapeUrlQueryParams = zod.object({
+  url: zod.coerce.string().describe("The product URL to scrape"),
+});
+
+export const ScrapeUrlResponse = zod.object({
+  imageUrl: zod.string().nullish(),
+  title: zod.string().nullish(),
+  brand: zod.string().nullish(),
+  color: zod.string().nullish(),
+  siteName: zod.string().nullish(),
+});

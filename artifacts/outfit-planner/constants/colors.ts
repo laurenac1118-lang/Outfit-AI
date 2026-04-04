@@ -1,40 +1,43 @@
 const colors = {
   light: {
-    text: "#1a1209",
-    tint: "#c4854a",
+    text: "#111018",
+    tint: "#5c4ee5",
 
-    background: "#faf8f5",
-    foreground: "#1a1209",
+    background: "#f8f7fc",
+    foreground: "#111018",
 
     card: "#ffffff",
-    cardForeground: "#1a1209",
+    cardForeground: "#111018",
 
-    primary: "#c4854a",
+    primary: "#5c4ee5",
     primaryForeground: "#ffffff",
 
-    secondary: "#f2ede6",
-    secondaryForeground: "#4a3728",
+    secondary: "#f0eef9",
+    secondaryForeground: "#3a2fb5",
 
-    muted: "#ede8e0",
-    mutedForeground: "#8a7a6d",
+    muted: "#eeecf7",
+    mutedForeground: "#8b87a8",
 
-    accent: "#e8c49a",
-    accentForeground: "#3d2a1a",
+    accent: "#e8e4fc",
+    accentForeground: "#3a2fb5",
 
-    destructive: "#c0392b",
+    destructive: "#e53e3e",
     destructiveForeground: "#ffffff",
 
-    border: "#e0d8cc",
-    input: "#e0d8cc",
+    border: "#e4e1f5",
+    input: "#e4e1f5",
 
-    surface: "#f5f1ea",
-    surfaceElevated: "#ffffff",
+    surface: "#f0eef9",
 
-    tag: "#f0e8d8",
-    tagText: "#6b4c2a",
+    tag: "#e8e4fc",
+    tagText: "#3a2fb5",
+
+    chip: "#f0eef9",
+    chipActive: "#5c4ee5",
+    chipActiveText: "#ffffff",
   },
 
-  radius: 16,
+  radius: 14,
 };
 
 export default colors;

@@ -8,3 +8,22 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ScrapeResult {
+  imageUrl?: string | null;
+  title?: string | null;
+  brand?: string | null;
+  color?: string | null;
+  siteName?: string | null;
+}
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export type ScrapeUrlParams = {
+  /**
+   * The product URL to scrape
+   */
+  url: string;
+};

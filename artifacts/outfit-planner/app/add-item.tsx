@@ -1,12 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -15,11 +16,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollViewCompat } from "react-native-keyboard-controller";
 import { useColors } from "@/hooks/useColors";
-import {
-  useWardrobe,
-  ClothingCategory,
-  StyleTag,
-} from "@/context/WardrobeContext";
+import { useWardrobe, ClothingCategory, StyleTag } from "@/context/WardrobeContext";
+import { useScrapeUrl } from "@workspace/api-client-react";
 
 const CATEGORIES: { id: ClothingCategory; label: string; icon: string }[] = [
   { id: "tops", label: "Tops", icon: "shirt-outline" },
@@ -31,16 +29,9 @@ const CATEGORIES: { id: ClothingCategory; label: string; icon: string }[] = [
   { id: "other", label: "Other", icon: "cube-outline" },
 ];
 
-const STYLE_TAGS: { id: StyleTag; label: string }[] = [
-  { id: "casual", label: "Casual" },
-  { id: "formal", label: "Formal" },
-  { id: "streetwear", label: "Streetwear" },
-  { id: "bohemian", label: "Bohemian" },
-  { id: "minimalist", label: "Minimalist" },
-  { id: "sporty", label: "Sporty" },
-  { id: "elegant", label: "Elegant" },
-  { id: "vintage", label: "Vintage" },
-  { id: "preppy", label: "Preppy" },
+const STYLE_TAGS: StyleTag[] = [
+  "casual", "streetwear", "business casual", "formal",
+  "athleisure", "bohemian", "minimalist", "vintage", "preppy",
 ];
 
 const COLORS = [
@@ -53,44 +44,53 @@ const COLORS = [
   { label: "Green", value: "#388e3c" },
   { label: "Beige", value: "#d7ccc8" },
   { label: "Brown", value: "#795548" },
-  { label: "Pink", value: "#e91e63" },
+  { label: "Pink", value: "#f06292" },
   { label: "Yellow", value: "#f9a825" },
   { label: "Orange", value: "#e64a19" },
   { label: "Purple", value: "#7b1fa2" },
 ];
 
-function extractNameFromUrl(url: string): string {
-  try {
-    const u = new URL(url);
-    const parts = u.pathname.split("/").filter(Boolean);
-    const last = parts[parts.length - 1] || "";
-    return last.replace(/[-_]/g, " ").replace(/\.\w+$/, "").trim().slice(0, 50) || "New Item";
-  } catch {
-    return "New Item";
-  }
-}
-
 export default function AddItemScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { addItem } = useWardrobe();
-
-  const [url, setUrl] = useState("");
-  const [name, setName] = useState("");
-  const [brand, setBrand] = useState("");
-  const [category, setCategory] = useState<ClothingCategory>("tops");
-  const [selectedColor, setSelectedColor] = useState<string>("#1a1a1a");
-  const [selectedTags, setSelectedTags] = useState<StyleTag[]>([]);
-
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
 
-  const handleUrlChange = (text: string) => {
-    setUrl(text);
-    if (text && !name) {
-      const extracted = extractNameFromUrl(text);
-      if (extracted !== "New Item") setName(extracted);
+  const [url, setUrl] = useState("");
+  const [scrapeUrl, setScrapeUrl] = useState<string | null>(null);
+  const [scraping, setScraping] = useState(false);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [brand, setBrand] = useState("");
+  const [category, setCategory] = useState<ClothingCategory>("tops");
+  const [selectedColor, setSelectedColor] = useState("#1a1a1a");
+  const [selectedTags, setSelectedTags] = useState<StyleTag[]>([]);
+
+  const { data: scrapeData, isLoading: isScraping } = useScrapeUrl(
+    { url: scrapeUrl || "" },
+    {
+      query: {
+        enabled: !!scrapeUrl,
+        queryKey: ["scrape", scrapeUrl],
+        retry: false,
+        staleTime: Infinity,
+      },
     }
+  );
+
+  React.useEffect(() => {
+    if (scrapeData) {
+      if (scrapeData.imageUrl && !imageUrl) setImageUrl(scrapeData.imageUrl);
+      if (scrapeData.title && !name) setName(scrapeData.title.slice(0, 80));
+      if (scrapeData.brand && !brand) setBrand(scrapeData.brand);
+    }
+  }, [scrapeData]);
+
+  const handleFetchUrl = () => {
+    if (!url.trim()) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setScrapeUrl(url.trim());
   };
 
   const toggleTag = (tag: StyleTag) => {
@@ -101,44 +101,38 @@ export default function AddItemScreen() {
 
   const handleSave = () => {
     if (!url.trim()) {
-      Alert.alert("Missing URL", "Please paste a link for this item");
+      Alert.alert("Missing Link", "Please paste a product link");
       return;
     }
     if (!name.trim()) {
       Alert.alert("Missing Name", "Please enter a name for this item");
       return;
     }
-
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     addItem({
       url: url.trim(),
+      imageUrl: imageUrl || null,
       name: name.trim(),
       brand: brand.trim() || undefined,
       category,
       color: selectedColor,
       tags: selectedTags,
     });
-
     router.back();
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View
-        style={[
-          styles.navHeader,
-          { paddingTop: topPad + 8, backgroundColor: colors.background, borderBottomColor: colors.border },
-        ]}
-      >
+      <View style={[styles.topBar, { paddingTop: topPad + 8, borderBottomColor: colors.border }]}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.foreground} />
+          <Ionicons name="close" size={22} color={colors.foreground} />
         </Pressable>
-        <Text style={[styles.navTitle, { color: colors.foreground }]}>Add Item</Text>
+        <Text style={[styles.topTitle, { color: colors.foreground }]}>Add Item</Text>
         <Pressable
           onPress={handleSave}
-          style={[styles.saveBtn, { backgroundColor: colors.primary, borderRadius: colors.radius - 4 }]}
+          style={[styles.doneBtn, { backgroundColor: colors.primary, borderRadius: 20 }]}
         >
-          <Text style={[styles.saveBtnText, { color: colors.primaryForeground }]}>Save</Text>
+          <Text style={[styles.doneBtnText, { color: colors.primaryForeground }]}>Save</Text>
         </Pressable>
       </View>
 
@@ -149,25 +143,60 @@ export default function AddItemScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
       >
         <View style={styles.body}>
-          <View style={[styles.section, { backgroundColor: colors.card, borderRadius: colors.radius, borderColor: colors.border }]}>
-            <Text style={[styles.label, { color: colors.mutedForeground }]}>ITEM LINK *</Text>
-            <TextInput
-              value={url}
-              onChangeText={handleUrlChange}
-              placeholder="Paste URL from any shopping site..."
-              placeholderTextColor={colors.mutedForeground}
-              style={[styles.input, { color: colors.foreground, borderBottomColor: colors.border }]}
-              keyboardType="url"
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="next"
-            />
+          {/* URL Input */}
+          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.label, { color: colors.mutedForeground }]}>PRODUCT LINK *</Text>
+            <View style={styles.urlRow}>
+              <TextInput
+                value={url}
+                onChangeText={setUrl}
+                placeholder="Paste link from any shopping site..."
+                placeholderTextColor={colors.mutedForeground}
+                style={[styles.urlInput, { color: colors.foreground }]}
+                keyboardType="url"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="go"
+                onSubmitEditing={handleFetchUrl}
+              />
+              <Pressable
+                onPress={handleFetchUrl}
+                style={[styles.fetchBtn, { backgroundColor: colors.primary, borderRadius: 10 }]}
+              >
+                {isScraping ? (
+                  <ActivityIndicator size="small" color={colors.primaryForeground} />
+                ) : (
+                  <Ionicons name="download-outline" size={18} color={colors.primaryForeground} />
+                )}
+              </Pressable>
+            </View>
             <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-              e.g. zara.com/product/... or amazon.com/dp/...
+              Tap the button to automatically import image and name
             </Text>
           </View>
 
-          <View style={[styles.section, { backgroundColor: colors.card, borderRadius: colors.radius, borderColor: colors.border }]}>
+          {/* Image Preview */}
+          {imageUrl && (
+            <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.label, { color: colors.mutedForeground }]}>IMPORTED IMAGE</Text>
+              <View style={styles.imagePreviewWrap}>
+                <Image
+                  source={{ uri: imageUrl }}
+                  style={[styles.imagePreview, { borderRadius: colors.radius }]}
+                  contentFit="cover"
+                />
+                <Pressable
+                  onPress={() => setImageUrl(null)}
+                  style={[styles.removeImage, { backgroundColor: colors.destructive }]}
+                >
+                  <Ionicons name="close" size={14} color="#fff" />
+                </Pressable>
+              </View>
+            </View>
+          )}
+
+          {/* Name & Brand */}
+          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.label, { color: colors.mutedForeground }]}>ITEM NAME *</Text>
             <TextInput
               value={name}
@@ -177,56 +206,51 @@ export default function AddItemScreen() {
               style={[styles.input, { color: colors.foreground, borderBottomColor: colors.border }]}
               returnKeyType="next"
             />
-
             <Text style={[styles.label, { color: colors.mutedForeground, marginTop: 16 }]}>BRAND</Text>
             <TextInput
               value={brand}
               onChangeText={setBrand}
-              placeholder="e.g. Zara, H&M, Nike"
+              placeholder="e.g. Zara, Nike, H&M"
               placeholderTextColor={colors.mutedForeground}
               style={[styles.input, { color: colors.foreground, borderBottomColor: "transparent" }]}
               returnKeyType="done"
             />
           </View>
 
-          <View style={[styles.section, { backgroundColor: colors.card, borderRadius: colors.radius, borderColor: colors.border }]}>
+          {/* Category */}
+          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.label, { color: colors.mutedForeground }]}>CATEGORY *</Text>
-            <View style={styles.categoryGrid}>
-              {CATEGORIES.map((cat) => (
-                <Pressable
-                  key={cat.id}
-                  onPress={() => setCategory(cat.id)}
-                  style={[
-                    styles.categoryBtn,
-                    {
-                      backgroundColor: category === cat.id ? colors.primary : colors.secondary,
-                      borderRadius: colors.radius - 4,
-                      borderColor: category === cat.id ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={cat.icon as any}
-                    size={16}
-                    color={category === cat.id ? colors.primaryForeground : colors.secondaryForeground}
-                  />
-                  <Text
+            <View style={styles.catGrid}>
+              {CATEGORIES.map((cat) => {
+                const active = category === cat.id;
+                return (
+                  <Pressable
+                    key={cat.id}
+                    onPress={() => setCategory(cat.id)}
                     style={[
-                      styles.categoryLabel,
+                      styles.catChip,
                       {
-                        color:
-                          category === cat.id ? colors.primaryForeground : colors.secondaryForeground,
+                        backgroundColor: active ? colors.primary : colors.chip,
+                        borderRadius: colors.radius - 4,
                       },
                     ]}
                   >
-                    {cat.label}
-                  </Text>
-                </Pressable>
-              ))}
+                    <Ionicons
+                      name={cat.icon as any}
+                      size={14}
+                      color={active ? colors.primaryForeground : colors.mutedForeground}
+                    />
+                    <Text style={[styles.catLabel, { color: active ? colors.primaryForeground : colors.mutedForeground }]}>
+                      {cat.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
 
-          <View style={[styles.section, { backgroundColor: colors.card, borderRadius: colors.radius, borderColor: colors.border }]}>
+          {/* Color */}
+          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.label, { color: colors.mutedForeground }]}>COLOR</Text>
             <View style={styles.colorGrid}>
               {COLORS.map((c) => (
@@ -235,50 +259,44 @@ export default function AddItemScreen() {
                   onPress={() => setSelectedColor(c.value)}
                   style={[
                     styles.colorSwatch,
-                    { backgroundColor: c.value, borderColor: colors.border },
-                    selectedColor === c.value && { borderColor: colors.primary, borderWidth: 2.5 },
+                    {
+                      backgroundColor: c.value,
+                      borderColor: selectedColor === c.value ? colors.primary : "transparent",
+                      borderWidth: selectedColor === c.value ? 3 : 0,
+                    },
                   ]}
                 >
                   {selectedColor === c.value && (
-                    <Ionicons
-                      name="checkmark"
-                      size={14}
-                      color={c.value === "#f5f5f5" || c.value === "#d7ccc8" ? "#333" : "#fff"}
-                    />
+                    <Ionicons name="checkmark" size={13} color={c.value === "#f5f5f5" || c.value === "#d7ccc8" ? "#333" : "#fff"} />
                   )}
                 </Pressable>
               ))}
             </View>
           </View>
 
-          <View style={[styles.section, { backgroundColor: colors.card, borderRadius: colors.radius, borderColor: colors.border }]}>
+          {/* Style Tags */}
+          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.label, { color: colors.mutedForeground }]}>STYLE TAGS</Text>
-            <Text style={[styles.hint, { color: colors.mutedForeground, marginBottom: 12 }]}>
-              Select all that apply — used to match outfits
+            <Text style={[styles.hint, { color: colors.mutedForeground, marginBottom: 10 }]}>
+              Select all that apply — used for outfit matching
             </Text>
-            <View style={styles.tagsWrap}>
+            <View style={styles.tagGrid}>
               {STYLE_TAGS.map((tag) => {
-                const active = selectedTags.includes(tag.id);
+                const active = selectedTags.includes(tag);
                 return (
                   <Pressable
-                    key={tag.id}
-                    onPress={() => toggleTag(tag.id)}
+                    key={tag}
+                    onPress={() => toggleTag(tag)}
                     style={[
-                      styles.tagBtn,
+                      styles.tagChip,
                       {
-                        backgroundColor: active ? colors.tag : colors.secondary,
+                        backgroundColor: active ? colors.tag : colors.chip,
                         borderRadius: 50,
-                        borderColor: active ? colors.primary : colors.border,
                       },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.tagLabel,
-                        { color: active ? colors.tagText : colors.secondaryForeground },
-                      ]}
-                    >
-                      {tag.label}
+                    <Text style={[styles.tagLabel, { color: active ? colors.tagText : colors.mutedForeground }]}>
+                      {tag}
                     </Text>
                   </Pressable>
                 );
@@ -292,100 +310,44 @@ export default function AddItemScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  navHeader: {
+  container: { flex: 1 },
+  topBar: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingBottom: 14,
     borderBottomWidth: 1,
   },
-  backBtn: {
-    padding: 4,
-    marginRight: 8,
-  },
-  navTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  saveBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  saveBtnText: {
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  body: {
-    padding: 16,
-    gap: 14,
-  },
-  section: {
-    padding: 16,
-    borderWidth: 1,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.8,
-    marginBottom: 8,
-  },
-  input: {
-    fontSize: 15,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-  },
-  hint: {
-    fontSize: 12,
-    marginTop: 6,
-  },
-  categoryGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 4,
-  },
-  categoryBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-  },
-  categoryLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  colorGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginTop: 4,
-  },
-  colorSwatch: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1.5,
+  backBtn: { padding: 4, marginRight: 6 },
+  topTitle: { flex: 1, fontSize: 17, fontWeight: "700" },
+  doneBtn: { paddingHorizontal: 18, paddingVertical: 8 },
+  doneBtnText: { fontSize: 14, fontWeight: "700" },
+  body: { padding: 16, gap: 12 },
+  section: { borderRadius: 14, borderWidth: 1, padding: 16 },
+  label: { fontSize: 11, fontWeight: "700", letterSpacing: 0.8, marginBottom: 10 },
+  urlRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  urlInput: { flex: 1, fontSize: 14, paddingVertical: 4 },
+  fetchBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  hint: { fontSize: 12, marginTop: 8 },
+  imagePreviewWrap: { position: "relative", alignSelf: "flex-start" },
+  imagePreview: { width: 120, height: 120 },
+  removeImage: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
   },
-  tagsWrap: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  tagBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderWidth: 1,
-  },
-  tagLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
+  input: { fontSize: 15, paddingVertical: 6, borderBottomWidth: 1 },
+  catGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  catChip: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8 },
+  catLabel: { fontSize: 13, fontWeight: "600" },
+  colorGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  colorSwatch: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  tagGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tagChip: { paddingHorizontal: 14, paddingVertical: 7 },
+  tagLabel: { fontSize: 13, fontWeight: "600" },
 });

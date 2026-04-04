@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: scrape
+    description: URL scraping operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /scrape:
+    get:
+      operationId: scrapeUrl
+      tags: [scrape]
+      summary: Scrape product URL
+      description: Extracts image, title, and metadata from a product URL
+      parameters:
+        - name: url
+          in: query
+          required: true
+          schema:
+            type: string
+          description: The product URL to scrape
+      responses:
+        "200":
+          description: Scraped metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScrapeResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +61,28 @@ components:
           type: string
       required:
         - status
-
+    ScrapeResult:
+      type: object
+      properties:
+        imageUrl:
+          type: string
+          nullable: true
+        title:
+          type: string
+          nullable: true
+        brand:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        siteName:
+          type: string
+          nullable: true
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

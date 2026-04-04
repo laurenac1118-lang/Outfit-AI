@@ -10,96 +10,78 @@ import React, {
 export type ClothingCategory =
   | "tops"
   | "bottoms"
-  | "outerwear"
   | "shoes"
+  | "outerwear"
   | "accessories"
   | "dresses"
   | "other";
 
 export type StyleTag =
   | "casual"
-  | "formal"
   | "streetwear"
+  | "business casual"
+  | "formal"
+  | "athleisure"
   | "bohemian"
   | "minimalist"
-  | "sporty"
-  | "elegant"
   | "vintage"
   | "preppy";
 
 export interface ClothingItem {
   id: string;
   url: string;
+  imageUrl?: string | null;
   name: string;
   category: ClothingCategory;
   color: string;
   brand?: string;
-  imagePlaceholderIndex: number;
   tags: StyleTag[];
   dateAdded: number;
+  placeholderIndex: number;
 }
 
 export interface Outfit {
   id: string;
   style: StyleTag;
-  items: string[];
-  dateGenerated: number;
+  itemIds: string[];
   name: string;
+  dateGenerated: number;
   saved: boolean;
 }
 
 interface WardrobeContextType {
   items: ClothingItem[];
   outfits: Outfit[];
-  addItem: (item: Omit<ClothingItem, "id" | "dateAdded" | "imagePlaceholderIndex">) => void;
+  addItem: (item: Omit<ClothingItem, "id" | "dateAdded" | "placeholderIndex">) => void;
+  updateItem: (id: string, updates: Partial<Omit<ClothingItem, "id">>) => void;
   removeItem: (id: string) => void;
-  generateOutfits: (style: StyleTag) => Outfit[];
+  generateOutfits: (style: StyleTag, count?: number) => Outfit[];
   saveOutfit: (id: string) => void;
+  unsaveOutfit: (id: string) => void;
   removeOutfit: (id: string) => void;
   isLoading: boolean;
 }
 
 const WardrobeContext = createContext<WardrobeContextType | undefined>(undefined);
 
-const STORAGE_KEY_ITEMS = "@wardrobe_items";
-const STORAGE_KEY_OUTFITS = "@wardrobe_outfits";
+const STORAGE_ITEMS = "@closet_items_v2";
+const STORAGE_OUTFITS = "@closet_outfits_v2";
 
-const PLACEHOLDER_COLORS = [
-  "#d4a5a5",
-  "#a5b4d4",
-  "#a5d4b4",
-  "#d4cda5",
-  "#c4a5d4",
-  "#d4b8a5",
-  "#a5d4d4",
-  "#d4a5c4",
-];
-
-function generateId(): string {
-  return Date.now().toString() + Math.random().toString(36).substr(2, 9);
+function uid(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
-const STYLE_OUTFIT_NAMES: Record<StyleTag, string[]> = {
-  casual: ["Weekend Vibes", "Easy Sunday", "Laid Back Look", "Comfy Classic"],
-  formal: ["Power Meeting", "Black Tie Ready", "Executive Edge", "Polished Pro"],
-  streetwear: ["Street Heat", "Urban Drop", "City Flex", "Block Fresh"],
-  bohemian: ["Free Spirit", "Festival Ready", "Wanderlust", "Earth Child"],
-  minimalist: ["Clean Lines", "Less is More", "Pure Form", "Quiet Luxury"],
-  sporty: ["On the Move", "Active Day", "Training Mode", "Sport Stack"],
-  elegant: ["Evening Grace", "Soirée Ready", "Refined Glow", "Chic Edit"],
-  vintage: ["Retro Remix", "Archive Find", "Throwback Set", "Classic Pull"],
-  preppy: ["Campus Cool", "Country Club", "Varsity Edit", "Ivy League"],
+const OUTFIT_NAMES: Record<StyleTag, string[]> = {
+  casual: ["Weekend Edit", "Easy Sunday", "Off Duty", "Low Key Look"],
+  streetwear: ["Street Stack", "Urban Drop", "City Flex", "Block Ready"],
+  "business casual": ["Office Upgrade", "Smart Day", "Work Mode", "Desk to Dinner"],
+  formal: ["Black Tie", "Dressed Up", "Power Look", "Gala Ready"],
+  athleisure: ["Active Day", "Gym to Street", "Sport Stack", "Move Mode"],
+  bohemian: ["Free Spirit", "Festival Set", "Earth Tones", "Wanderlust"],
+  minimalist: ["Clean Edit", "Less is More", "Quiet Luxury", "Tonal Look"],
+  vintage: ["Archive Pull", "Retro Mix", "Throwback Set", "Era Look"],
+  preppy: ["Campus Style", "Country Club", "Ivy League", "Varsity Day"],
 };
-
-const CATEGORY_PRIORITY: ClothingCategory[] = [
-  "dresses",
-  "tops",
-  "bottoms",
-  "outerwear",
-  "shoes",
-  "accessories",
-  "other",
-];
 
 export function WardrobeProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ClothingItem[]>([]);
@@ -107,11 +89,11 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const load = async () => {
+    (async () => {
       try {
         const [rawItems, rawOutfits] = await Promise.all([
-          AsyncStorage.getItem(STORAGE_KEY_ITEMS),
-          AsyncStorage.getItem(STORAGE_KEY_OUTFITS),
+          AsyncStorage.getItem(STORAGE_ITEMS),
+          AsyncStorage.getItem(STORAGE_OUTFITS),
         ]);
         if (rawItems) setItems(JSON.parse(rawItems));
         if (rawOutfits) setOutfits(JSON.parse(rawOutfits));
@@ -119,137 +101,186 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
       } finally {
         setIsLoading(false);
       }
-    };
-    load();
+    })();
   }, []);
 
-  const persistItems = useCallback(async (updated: ClothingItem[]) => {
-    await AsyncStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(updated));
+  const saveItems = useCallback((updated: ClothingItem[]) => {
+    AsyncStorage.setItem(STORAGE_ITEMS, JSON.stringify(updated));
   }, []);
 
-  const persistOutfits = useCallback(async (updated: Outfit[]) => {
-    await AsyncStorage.setItem(STORAGE_KEY_OUTFITS, JSON.stringify(updated));
+  const saveOutfits = useCallback((updated: Outfit[]) => {
+    AsyncStorage.setItem(STORAGE_OUTFITS, JSON.stringify(updated));
   }, []);
 
   const addItem = useCallback(
-    (itemData: Omit<ClothingItem, "id" | "dateAdded" | "imagePlaceholderIndex">) => {
-      const newItem: ClothingItem = {
-        ...itemData,
-        id: generateId(),
-        dateAdded: Date.now(),
-        imagePlaceholderIndex: Math.floor(Math.random() * PLACEHOLDER_COLORS.length),
-      };
+    (data: Omit<ClothingItem, "id" | "dateAdded" | "placeholderIndex">) => {
       setItems((prev) => {
-        const updated = [newItem, ...prev];
-        persistItems(updated);
+        const next: ClothingItem = {
+          ...data,
+          id: uid(),
+          dateAdded: Date.now(),
+          placeholderIndex: prev.length % 8,
+        };
+        const updated = [next, ...prev];
+        saveItems(updated);
         return updated;
       });
     },
-    [persistItems]
+    [saveItems]
+  );
+
+  const updateItem = useCallback(
+    (id: string, updates: Partial<Omit<ClothingItem, "id">>) => {
+      setItems((prev) => {
+        const updated = prev.map((i) => (i.id === id ? { ...i, ...updates } : i));
+        saveItems(updated);
+        return updated;
+      });
+    },
+    [saveItems]
   );
 
   const removeItem = useCallback(
     (id: string) => {
       setItems((prev) => {
         const updated = prev.filter((i) => i.id !== id);
-        persistItems(updated);
+        saveItems(updated);
         return updated;
       });
     },
-    [persistItems]
+    [saveItems]
   );
 
   const generateOutfits = useCallback(
-    (style: StyleTag): Outfit[] => {
-      const relevantItems = items.filter(
+    (style: StyleTag, count = 4): Outfit[] => {
+      const pool = items.filter(
         (item) => item.tags.length === 0 || item.tags.includes(style)
       );
+      const fallback = items;
 
-      if (relevantItems.length < 2) {
-        if (items.length < 2) return [];
-        const generated = buildOutfits(items, style, 4);
-        setOutfits((prev) => {
-          const withoutOld = prev.filter((o) => !generated.find((g) => g.id === o.id));
-          const updated = [...generated, ...withoutOld];
-          persistOutfits(updated);
-          return updated;
+      const pick = (category: ClothingCategory, from: ClothingItem[]): ClothingItem | null => {
+        const candidates = from.filter((i) => i.category === category);
+        if (candidates.length === 0) return null;
+        return candidates[Math.floor(Math.random() * candidates.length)];
+      };
+
+      const results: Outfit[] = [];
+      const names = OUTFIT_NAMES[style];
+
+      for (let i = 0; i < count; i++) {
+        const usedIds = new Set<string>();
+        const outfitItems: string[] = [];
+
+        // Try dress first (replaces top+bottom)
+        const dress = pick("dresses", pool.length > 0 ? pool : fallback);
+
+        if (dress) {
+          outfitItems.push(dress.id);
+          usedIds.add(dress.id);
+        } else {
+          // Need a top
+          const top = pick("tops", pool.length > 0 ? pool : fallback);
+          if (top) { outfitItems.push(top.id); usedIds.add(top.id); }
+
+          // Need a bottom
+          const bottom = pick("bottoms", pool.length > 0 ? pool : fallback);
+          if (bottom) { outfitItems.push(bottom.id); usedIds.add(bottom.id); }
+        }
+
+        // Shoes
+        const shoes = pick("shoes", pool.length > 0 ? pool : fallback);
+        if (shoes && !usedIds.has(shoes.id)) {
+          outfitItems.push(shoes.id);
+          usedIds.add(shoes.id);
+        }
+
+        // Optional: outerwear
+        const coat = pick("outerwear", pool.length > 0 ? pool : fallback);
+        if (coat && !usedIds.has(coat.id)) {
+          outfitItems.push(coat.id);
+          usedIds.add(coat.id);
+        }
+
+        // Optional: accessory
+        const acc = pick("accessories", pool.length > 0 ? pool : fallback);
+        if (acc && !usedIds.has(acc.id)) {
+          outfitItems.push(acc.id);
+        }
+
+        if (outfitItems.length < 2) continue;
+
+        results.push({
+          id: uid(),
+          style,
+          itemIds: outfitItems,
+          name: names[i % names.length],
+          dateGenerated: Date.now(),
+          saved: false,
         });
-        return generated;
       }
 
-      const generated = buildOutfits(relevantItems, style, 4);
       setOutfits((prev) => {
-        const withoutOld = prev.filter((o) => !generated.find((g) => g.id === o.id));
-        const updated = [...generated, ...withoutOld];
-        persistOutfits(updated);
+        const updated = [...results, ...prev.filter((o) => o.saved)];
+        saveOutfits(updated);
         return updated;
       });
-      return generated;
+
+      return results;
     },
-    [items, persistOutfits]
+    [items, saveOutfits]
   );
 
   const saveOutfit = useCallback(
     (id: string) => {
       setOutfits((prev) => {
         const updated = prev.map((o) => (o.id === id ? { ...o, saved: true } : o));
-        persistOutfits(updated);
+        saveOutfits(updated);
         return updated;
       });
     },
-    [persistOutfits]
+    [saveOutfits]
+  );
+
+  const unsaveOutfit = useCallback(
+    (id: string) => {
+      setOutfits((prev) => {
+        const updated = prev.map((o) => (o.id === id ? { ...o, saved: false } : o));
+        saveOutfits(updated);
+        return updated;
+      });
+    },
+    [saveOutfits]
   );
 
   const removeOutfit = useCallback(
     (id: string) => {
       setOutfits((prev) => {
         const updated = prev.filter((o) => o.id !== id);
-        persistOutfits(updated);
+        saveOutfits(updated);
         return updated;
       });
     },
-    [persistOutfits]
+    [saveOutfits]
   );
 
   return (
     <WardrobeContext.Provider
-      value={{ items, outfits, addItem, removeItem, generateOutfits, saveOutfit, removeOutfit, isLoading }}
+      value={{
+        items,
+        outfits,
+        addItem,
+        updateItem,
+        removeItem,
+        generateOutfits,
+        saveOutfit,
+        unsaveOutfit,
+        removeOutfit,
+        isLoading,
+      }}
     >
       {children}
     </WardrobeContext.Provider>
   );
-}
-
-function buildOutfits(items: ClothingItem[], style: StyleTag, count: number): Outfit[] {
-  const results: Outfit[] = [];
-  const names = STYLE_OUTFIT_NAMES[style];
-
-  for (let i = 0; i < count; i++) {
-    const outfitItems: string[] = [];
-
-    for (const category of CATEGORY_PRIORITY) {
-      if (category === "dresses" && outfitItems.length > 0) continue;
-      const inCategory = items.filter((it) => it.category === category);
-      if (inCategory.length > 0) {
-        const pick = inCategory[Math.floor(Math.random() * inCategory.length)];
-        outfitItems.push(pick.id);
-      }
-      if (outfitItems.length >= 4) break;
-    }
-
-    if (outfitItems.length < 2) continue;
-
-    results.push({
-      id: generateId(),
-      style,
-      items: outfitItems,
-      dateGenerated: Date.now(),
-      name: names[i % names.length],
-      saved: false,
-    });
-  }
-
-  return results;
 }
 
 export function useWardrobe() {
