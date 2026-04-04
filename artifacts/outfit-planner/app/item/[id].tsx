@@ -1,5 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import React from "react";
 import {
@@ -21,7 +23,7 @@ export default function ItemDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { items, removeItem } = useWardrobe();
+  const { items, removeItem, updateItem } = useWardrobe();
   const isWeb = Platform.OS === "web";
   const topPad = isWeb ? 67 : insets.top;
 
@@ -55,6 +57,28 @@ export default function ItemDetailScreen() {
     ]);
   };
 
+  const handleChangePhoto = async () => {
+    if (Platform.OS !== "web") {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission needed", "Allow photo access to pick a product image.");
+        return;
+      }
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets[0]) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      updateItem(item.id, { imageUrl: result.assets[0].uri });
+    }
+  };
+
+  const showUrl = item.url && item.url !== "manual";
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.topBar, { paddingTop: topPad + 8, borderBottomColor: colors.border }]}>
@@ -70,12 +94,31 @@ export default function ItemDetailScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        <ItemImage
-          item={item}
-          style={{ width: "100%", height: 300 }}
-          borderRadius={0}
-          iconSize={64}
-        />
+        {/* Image area — tappable to change photo */}
+        <Pressable onPress={handleChangePhoto} style={styles.imageWrap}>
+          {item.imageUrl ? (
+            <Image
+              source={{ uri: item.imageUrl }}
+              style={styles.heroImage}
+              contentFit="cover"
+              onError={() => updateItem(item.id, { imageUrl: null })}
+            />
+          ) : (
+            <ItemImage
+              item={item}
+              style={{ width: "100%", height: 300 }}
+              borderRadius={0}
+              iconSize={64}
+            />
+          )}
+          {/* Change photo overlay badge */}
+          <View style={[styles.photoBadge, { backgroundColor: "rgba(0,0,0,0.45)" }]}>
+            <Ionicons name="camera-outline" size={15} color="#fff" />
+            <Text style={styles.photoBadgeText}>
+              {item.imageUrl ? "Change Photo" : "Add Photo"}
+            </Text>
+          </View>
+        </Pressable>
 
         <View style={styles.body}>
           <View>
@@ -112,19 +155,21 @@ export default function ItemDetailScreen() {
             </View>
           )}
 
-          <View>
-            <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>SOURCE LINK</Text>
-            <Pressable
-              onPress={() => Linking.openURL(item.url)}
-              style={[styles.linkBtn, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}
-            >
-              <Ionicons name="link-outline" size={16} color={colors.primary} />
-              <Text style={[styles.linkText, { color: colors.primary }]} numberOfLines={1}>
-                {item.url}
-              </Text>
-              <Ionicons name="open-outline" size={14} color={colors.mutedForeground} />
-            </Pressable>
-          </View>
+          {showUrl && (
+            <View>
+              <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>SOURCE LINK</Text>
+              <Pressable
+                onPress={() => Linking.openURL(item.url)}
+                style={[styles.linkBtn, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}
+              >
+                <Ionicons name="link-outline" size={16} color={colors.primary} />
+                <Text style={[styles.linkText, { color: colors.primary }]} numberOfLines={1}>
+                  {item.url}
+                </Text>
+                <Ionicons name="open-outline" size={14} color={colors.mutedForeground} />
+              </Pressable>
+            </View>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -143,6 +188,20 @@ const styles = StyleSheet.create({
   backBtn: { padding: 4, marginRight: 8 },
   topTitle: { flex: 1, fontSize: 17, fontWeight: "700" },
   deleteBtn: { padding: 4 },
+  imageWrap: { width: "100%", height: 300, position: "relative" },
+  heroImage: { width: "100%", height: 300 },
+  photoBadge: {
+    position: "absolute",
+    bottom: 12,
+    right: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  photoBadgeText: { color: "#fff", fontSize: 12, fontWeight: "600" },
   body: { padding: 20, gap: 20 },
   itemName: { fontSize: 24, fontWeight: "800", marginBottom: 4 },
   brand: { fontSize: 16, fontWeight: "500" },
