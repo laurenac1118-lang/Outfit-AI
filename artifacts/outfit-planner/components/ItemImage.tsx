@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import React from "react";
+import React, { useState } from "react";
 import { StyleSheet, View, ViewStyle } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { ClothingItem } from "@/context/WardrobeContext";
@@ -30,9 +30,12 @@ interface Props {
 
 export function ItemImage({ item, size, style, iconSize, borderRadius }: Props) {
   const colors = useColors();
+  const [imgError, setImgError] = useState(false);
+
   const bg = PLACEHOLDER_COLORS[item.placeholderIndex % PLACEHOLDER_COLORS.length];
   const icon = CATEGORY_ICONS[item.category] ?? "cube-outline";
   const radius = borderRadius ?? colors.radius;
+  const resolvedIconSize = iconSize ?? (size ? size * 0.36 : 28);
 
   const containerStyle: ViewStyle = {
     backgroundColor: bg,
@@ -44,7 +47,7 @@ export function ItemImage({ item, size, style, iconSize, borderRadius }: Props) 
     ...(style || {}),
   };
 
-  if (item.imageUrl) {
+  if (item.imageUrl && !imgError) {
     return (
       <View style={containerStyle}>
         <Image
@@ -52,6 +55,7 @@ export function ItemImage({ item, size, style, iconSize, borderRadius }: Props) 
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={200}
+          onError={() => setImgError(true)}
         />
       </View>
     );
@@ -61,7 +65,7 @@ export function ItemImage({ item, size, style, iconSize, borderRadius }: Props) 
     <View style={containerStyle}>
       <Ionicons
         name={icon as any}
-        size={iconSize ?? (size ? size * 0.36 : 28)}
+        size={resolvedIconSize}
         color="rgba(80,60,130,0.45)"
       />
     </View>
