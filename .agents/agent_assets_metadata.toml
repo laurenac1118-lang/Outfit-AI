@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "Gaebav9y824OVpc1oXQnk"
+uri = "file://artifacts/outfit-planner/assets/images/icon.png"
+type = "image"
+title = "outfit planner app icon"
