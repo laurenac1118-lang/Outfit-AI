@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
@@ -59,8 +60,9 @@ export default function AddItemScreen() {
 
   const [url, setUrl] = useState("");
   const [scrapeUrl, setScrapeUrl] = useState<string | null>(null);
-  const [scraping, setScraping] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageUrlInput, setImageUrlInput] = useState("");
+  const [showImageUrlInput, setShowImageUrlInput] = useState(false);
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [category, setCategory] = useState<ClothingCategory>("tops");
@@ -81,7 +83,7 @@ export default function AddItemScreen() {
 
   React.useEffect(() => {
     if (scrapeData) {
-      if (scrapeData.imageUrl && !imageUrl) setImageUrl(scrapeData.imageUrl);
+      if (scrapeData.imageUrl) setImageUrl(scrapeData.imageUrl);
       if (scrapeData.title && !name) setName(scrapeData.title.slice(0, 80));
       if (scrapeData.brand && !brand) setBrand(scrapeData.brand);
     }
@@ -93,6 +95,35 @@ export default function AddItemScreen() {
     setScrapeUrl(url.trim());
   };
 
+  const handlePickImage = async () => {
+    if (Platform.OS !== "web") {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission needed", "Allow photo access to pick a product image.");
+        return;
+      }
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setImageUrl(result.assets[0].uri);
+      setShowImageUrlInput(false);
+    }
+  };
+
+  const handleImageUrlSave = () => {
+    const trimmed = imageUrlInput.trim();
+    if (trimmed) {
+      setImageUrl(trimmed);
+      setShowImageUrlInput(false);
+      setImageUrlInput("");
+    }
+  };
+
   const toggleTag = (tag: StyleTag) => {
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
@@ -100,17 +131,13 @@ export default function AddItemScreen() {
   };
 
   const handleSave = () => {
-    if (!url.trim()) {
-      Alert.alert("Missing Link", "Please paste a product link");
-      return;
-    }
     if (!name.trim()) {
       Alert.alert("Missing Name", "Please enter a name for this item");
       return;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     addItem({
-      url: url.trim(),
+      url: url.trim() || "manual",
       imageUrl: imageUrl || null,
       name: name.trim(),
       brand: brand.trim() || undefined,
@@ -143,9 +170,10 @@ export default function AddItemScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
       >
         <View style={styles.body}>
+
           {/* URL Input */}
           <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.label, { color: colors.mutedForeground }]}>PRODUCT LINK *</Text>
+            <Text style={[styles.label, { color: colors.mutedForeground }]}>PRODUCT LINK (OPTIONAL)</Text>
             <View style={styles.urlRow}>
               <TextInput
                 value={url}
@@ -171,19 +199,21 @@ export default function AddItemScreen() {
               </Pressable>
             </View>
             <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-              Tap the button to automatically import image and name
+              Auto-imports image and name. Works best with Zara, ASOS, Nike, H&M.
             </Text>
           </View>
 
-          {/* Image Preview */}
-          {imageUrl && (
-            <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>IMPORTED IMAGE</Text>
+          {/* Image Section */}
+          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.label, { color: colors.mutedForeground }]}>PHOTO</Text>
+
+            {imageUrl ? (
               <View style={styles.imagePreviewWrap}>
                 <Image
                   source={{ uri: imageUrl }}
-                  style={[styles.imagePreview, { borderRadius: colors.radius }]}
+                  style={[styles.imagePreview, { borderRadius: colors.radius - 2 }]}
                   contentFit="cover"
+                  onError={() => setImageUrl(null)}
                 />
                 <Pressable
                   onPress={() => setImageUrl(null)}
@@ -192,8 +222,57 @@ export default function AddItemScreen() {
                   <Ionicons name="close" size={14} color="#fff" />
                 </Pressable>
               </View>
-            </View>
-          )}
+            ) : (
+              <View style={styles.imageActions}>
+                <Pressable
+                  onPress={handlePickImage}
+                  style={[styles.imageActionBtn, { backgroundColor: colors.secondary, borderRadius: colors.radius - 2 }]}
+                >
+                  <Ionicons name="image-outline" size={20} color={colors.secondaryForeground} />
+                  <Text style={[styles.imageActionText, { color: colors.secondaryForeground }]}>
+                    Pick from Photos
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setShowImageUrlInput((v) => !v)}
+                  style={[styles.imageActionBtn, { backgroundColor: colors.secondary, borderRadius: colors.radius - 2 }]}
+                >
+                  <Ionicons name="link-outline" size={20} color={colors.secondaryForeground} />
+                  <Text style={[styles.imageActionText, { color: colors.secondaryForeground }]}>
+                    Paste Image URL
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
+            {showImageUrlInput && !imageUrl && (
+              <View style={[styles.urlRow, { marginTop: 10 }]}>
+                <TextInput
+                  value={imageUrlInput}
+                  onChangeText={setImageUrlInput}
+                  placeholder="https://..."
+                  placeholderTextColor={colors.mutedForeground}
+                  style={[styles.urlInput, { color: colors.foreground }]}
+                  keyboardType="url"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  onSubmitEditing={handleImageUrlSave}
+                  autoFocus
+                />
+                <Pressable
+                  onPress={handleImageUrlSave}
+                  style={[styles.fetchBtn, { backgroundColor: colors.primary, borderRadius: 10 }]}
+                >
+                  <Ionicons name="checkmark" size={18} color={colors.primaryForeground} />
+                </Pressable>
+              </View>
+            )}
+
+            <Text style={[styles.hint, { color: colors.mutedForeground, marginTop: imageUrl ? 8 : 10 }]}>
+              Screenshot the product and pick it, or paste a direct image URL.
+            </Text>
+          </View>
 
           {/* Name & Brand */}
           <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -329,6 +408,16 @@ const styles = StyleSheet.create({
   urlInput: { flex: 1, fontSize: 14, paddingVertical: 4 },
   fetchBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   hint: { fontSize: 12, marginTop: 8 },
+  imageActions: { flexDirection: "row", gap: 10 },
+  imageActionBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+  },
+  imageActionText: { fontSize: 13, fontWeight: "600" },
   imagePreviewWrap: { position: "relative", alignSelf: "flex-start" },
   imagePreview: { width: 120, height: 120 },
   removeImage: {
