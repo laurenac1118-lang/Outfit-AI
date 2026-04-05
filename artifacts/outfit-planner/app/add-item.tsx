@@ -26,13 +26,15 @@ const CATEGORIES: { id: ClothingCategory; label: string; icon: string }[] = [
   { id: "dresses", label: "Dresses", icon: "woman-outline" },
   { id: "outerwear", label: "Outerwear", icon: "layers-outline" },
   { id: "shoes", label: "Shoes", icon: "footsteps-outline" },
+  { id: "jewelry", label: "Jewelry", icon: "diamond-outline" },
   { id: "accessories", label: "Accessories", icon: "glasses-outline" },
   { id: "other", label: "Other", icon: "cube-outline" },
 ];
 
 const STYLE_TAGS: StyleTag[] = [
-  "casual", "streetwear", "business casual", "formal",
-  "athleisure", "bohemian", "minimalist", "vintage", "preppy",
+  "casual", "streetwear", "business casual", "business professional",
+  "old money", "minimalist", "comfortable", "going out",
+  "formal", "coastal", "semi formal",
 ];
 
 const COLORS = [

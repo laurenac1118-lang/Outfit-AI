@@ -22,6 +22,7 @@ const CATEGORIES: { id: ClothingCategory | "all"; label: string }[] = [
   { id: "dresses", label: "Dresses" },
   { id: "outerwear", label: "Outerwear" },
   { id: "shoes", label: "Shoes" },
+  { id: "jewelry", label: "Jewelry" },
   { id: "accessories", label: "Accessories" },
   { id: "other", label: "Other" },
 ];

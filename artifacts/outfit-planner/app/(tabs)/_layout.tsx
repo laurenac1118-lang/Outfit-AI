@@ -6,7 +6,6 @@ import { SymbolView } from "expo-symbols";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
-
 import { useColors } from "@/hooks/useColors";
 
 function NativeTabLayout() {
@@ -27,6 +26,10 @@ function NativeTabLayout() {
       <NativeTabs.Trigger name="saved">
         <Icon sf={{ default: "bookmark", selected: "bookmark.fill" }} />
         <Label>Saved</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="inspo">
+        <Icon sf={{ default: "photo.on.rectangle", selected: "photo.on.rectangle.angled.fill" }} />
+        <Label>Inspo</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -65,6 +68,7 @@ function ClassicTabLayout() {
               style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}
             />
           ) : null,
+        tabBarLabelStyle: { fontSize: 10, fontWeight: "600" },
       }}
     >
       <Tabs.Screen
@@ -72,11 +76,7 @@ function ClassicTabLayout() {
         options={{
           title: "Home",
           tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="house" tintColor={color} size={24} />
-            ) : (
-              <Feather name="home" size={22} color={color} />
-            ),
+            isIOS ? <SymbolView name="house" tintColor={color} size={22} /> : <Feather name="home" size={20} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -84,11 +84,7 @@ function ClassicTabLayout() {
         options={{
           title: "Closet",
           tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="tshirt" tintColor={color} size={24} />
-            ) : (
-              <Ionicons name="shirt-outline" size={22} color={color} />
-            ),
+            isIOS ? <SymbolView name="tshirt" tintColor={color} size={22} /> : <Ionicons name="shirt-outline" size={20} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -96,11 +92,7 @@ function ClassicTabLayout() {
         options={{
           title: "Generate",
           tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="sparkles" tintColor={color} size={24} />
-            ) : (
-              <Ionicons name="sparkles-outline" size={22} color={color} />
-            ),
+            isIOS ? <SymbolView name="sparkles" tintColor={color} size={22} /> : <Ionicons name="sparkles-outline" size={20} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -108,11 +100,15 @@ function ClassicTabLayout() {
         options={{
           title: "Saved",
           tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="bookmark" tintColor={color} size={24} />
-            ) : (
-              <Ionicons name="bookmark-outline" size={22} color={color} />
-            ),
+            isIOS ? <SymbolView name="bookmark" tintColor={color} size={22} /> : <Ionicons name="bookmark-outline" size={20} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="inspo"
+        options={{
+          title: "Inspo",
+          tabBarIcon: ({ color }) =>
+            isIOS ? <SymbolView name="photo.on.rectangle" tintColor={color} size={22} /> : <Ionicons name="images-outline" size={20} color={color} />,
         }}
       />
     </Tabs>

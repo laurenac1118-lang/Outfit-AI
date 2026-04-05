@@ -13,6 +13,7 @@ export type ClothingCategory =
   | "shoes"
   | "outerwear"
   | "accessories"
+  | "jewelry"
   | "dresses"
   | "other";
 
@@ -20,12 +21,42 @@ export type StyleTag =
   | "casual"
   | "streetwear"
   | "business casual"
-  | "formal"
-  | "athleisure"
-  | "bohemian"
+  | "business professional"
+  | "old money"
   | "minimalist"
-  | "vintage"
-  | "preppy";
+  | "comfortable"
+  | "going out"
+  | "formal"
+  | "coastal"
+  | "semi formal";
+
+export const ALL_STYLE_TAGS: StyleTag[] = [
+  "casual",
+  "streetwear",
+  "business casual",
+  "business professional",
+  "old money",
+  "minimalist",
+  "comfortable",
+  "going out",
+  "formal",
+  "coastal",
+  "semi formal",
+];
+
+export const STYLE_LABELS: Record<StyleTag, string> = {
+  casual: "Casual",
+  streetwear: "Streetwear",
+  "business casual": "Business Casual",
+  "business professional": "Business Professional",
+  "old money": "Old Money",
+  minimalist: "Minimalist",
+  comfortable: "Comfortable",
+  "going out": "Going Out",
+  formal: "Formal",
+  coastal: "Coastal",
+  "semi formal": "Semi Formal",
+};
 
 export interface ClothingItem {
   id: string;
@@ -64,23 +95,25 @@ interface WardrobeContextType {
 
 const WardrobeContext = createContext<WardrobeContextType | undefined>(undefined);
 
-const STORAGE_ITEMS = "@closet_items_v2";
-const STORAGE_OUTFITS = "@closet_outfits_v2";
+const STORAGE_ITEMS = "@closet_items_v3";
+const STORAGE_OUTFITS = "@closet_outfits_v3";
 
 function uid(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
 const OUTFIT_NAMES: Record<StyleTag, string[]> = {
-  casual: ["Weekend Edit", "Easy Sunday", "Off Duty", "Low Key Look"],
-  streetwear: ["Street Stack", "Urban Drop", "City Flex", "Block Ready"],
-  "business casual": ["Office Upgrade", "Smart Day", "Work Mode", "Desk to Dinner"],
-  formal: ["Black Tie", "Dressed Up", "Power Look", "Gala Ready"],
-  athleisure: ["Active Day", "Gym to Street", "Sport Stack", "Move Mode"],
-  bohemian: ["Free Spirit", "Festival Set", "Earth Tones", "Wanderlust"],
-  minimalist: ["Clean Edit", "Less is More", "Quiet Luxury", "Tonal Look"],
-  vintage: ["Archive Pull", "Retro Mix", "Throwback Set", "Era Look"],
-  preppy: ["Campus Style", "Country Club", "Ivy League", "Varsity Day"],
+  casual: ["Weekend Edit", "Easy Sunday", "Off Duty", "Low Key Look", "Everyday Ease"],
+  streetwear: ["Street Stack", "Urban Drop", "City Flex", "Block Ready", "Hype Edit"],
+  "business casual": ["Smart Day", "Work Mode", "Desk to Dinner", "Office Edit", "9 to 5 Look"],
+  "business professional": ["Power Suit", "Board Room", "Executive Edit", "Corner Office", "C-Suite Look"],
+  "old money": ["Quiet Luxury", "Heritage Look", "Country Club", "Understated", "Classic Edit"],
+  minimalist: ["Clean Edit", "Less is More", "Tonal Look", "Stripped Back", "Neutral Ground"],
+  comfortable: ["Soft Life", "Cozy Day", "Cloud Nine", "Ease Mode", "Relaxed Fit"],
+  "going out": ["Night Out", "After Dark", "Club Ready", "Girls Night", "Party Edit"],
+  formal: ["Black Tie", "Dressed Up", "Power Look", "Gala Ready", "Red Carpet"],
+  coastal: ["Beach Day", "Shore Thing", "Island Bound", "Salt Air", "Coastal Edit"],
+  "semi formal": ["Cocktail Hour", "Garden Party", "Date Night", "Smart Evening", "Elevated Look"],
 };
 
 export function WardrobeProvider({ children }: { children: React.ReactNode }) {
@@ -152,14 +185,14 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
   );
 
   const generateOutfits = useCallback(
-    (style: StyleTag, count = 4): Outfit[] => {
+    (style: StyleTag, count = 5): Outfit[] => {
       const pool = items.filter(
         (item) => item.tags.length === 0 || item.tags.includes(style)
       );
-      const fallback = items;
+      const src = pool.length >= 2 ? pool : items;
 
-      const pick = (category: ClothingCategory, from: ClothingItem[]): ClothingItem | null => {
-        const candidates = from.filter((i) => i.category === category);
+      const pick = (cats: ClothingCategory[], from: ClothingItem[], exclude: Set<string>): ClothingItem | null => {
+        const candidates = from.filter((i) => cats.includes(i.category) && !exclude.has(i.id));
         if (candidates.length === 0) return null;
         return candidates[Math.floor(Math.random() * candidates.length)];
       };
@@ -168,44 +201,31 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
       const names = OUTFIT_NAMES[style];
 
       for (let i = 0; i < count; i++) {
-        const usedIds = new Set<string>();
+        const used = new Set<string>();
         const outfitItems: string[] = [];
 
-        // Try dress first (replaces top+bottom)
-        const dress = pick("dresses", pool.length > 0 ? pool : fallback);
-
+        const dress = pick(["dresses"], src, used);
         if (dress) {
           outfitItems.push(dress.id);
-          usedIds.add(dress.id);
+          used.add(dress.id);
         } else {
-          // Need a top
-          const top = pick("tops", pool.length > 0 ? pool : fallback);
-          if (top) { outfitItems.push(top.id); usedIds.add(top.id); }
-
-          // Need a bottom
-          const bottom = pick("bottoms", pool.length > 0 ? pool : fallback);
-          if (bottom) { outfitItems.push(bottom.id); usedIds.add(bottom.id); }
+          const top = pick(["tops"], src, used);
+          if (top) { outfitItems.push(top.id); used.add(top.id); }
+          const bottom = pick(["bottoms"], src, used);
+          if (bottom) { outfitItems.push(bottom.id); used.add(bottom.id); }
         }
 
-        // Shoes
-        const shoes = pick("shoes", pool.length > 0 ? pool : fallback);
-        if (shoes && !usedIds.has(shoes.id)) {
-          outfitItems.push(shoes.id);
-          usedIds.add(shoes.id);
-        }
+        const shoes = pick(["shoes"], src, used);
+        if (shoes) { outfitItems.push(shoes.id); used.add(shoes.id); }
 
-        // Optional: outerwear
-        const coat = pick("outerwear", pool.length > 0 ? pool : fallback);
-        if (coat && !usedIds.has(coat.id)) {
-          outfitItems.push(coat.id);
-          usedIds.add(coat.id);
-        }
+        const coat = pick(["outerwear"], src, used);
+        if (coat) { outfitItems.push(coat.id); used.add(coat.id); }
 
-        // Optional: accessory
-        const acc = pick("accessories", pool.length > 0 ? pool : fallback);
-        if (acc && !usedIds.has(acc.id)) {
-          outfitItems.push(acc.id);
-        }
+        const jewel = pick(["jewelry"], src, used);
+        if (jewel) { outfitItems.push(jewel.id); used.add(jewel.id); }
+
+        const acc = pick(["accessories"], src, used);
+        if (acc) { outfitItems.push(acc.id); used.add(acc.id); }
 
         if (outfitItems.length < 2) continue;
 

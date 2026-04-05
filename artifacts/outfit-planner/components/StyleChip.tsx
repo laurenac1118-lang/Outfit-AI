@@ -2,19 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useColors } from "@/hooks/useColors";
-import { StyleTag } from "@/context/WardrobeContext";
-
-const STYLE_LABELS: Record<StyleTag, string> = {
-  casual: "Casual",
-  formal: "Formal",
-  streetwear: "Streetwear",
-  bohemian: "Bohemian",
-  minimalist: "Minimalist",
-  sporty: "Sporty",
-  elegant: "Elegant",
-  vintage: "Vintage",
-  preppy: "Preppy",
-};
+import { StyleTag, STYLE_LABELS } from "@/context/WardrobeContext";
 
 interface Props {
   style: StyleTag;
@@ -48,7 +36,7 @@ export function StyleChip({ style, selected, onPress }: Props) {
           { color: selected ? colors.primaryForeground : colors.secondaryForeground },
         ]}
       >
-        {STYLE_LABELS[style]}
+        {STYLE_LABELS[style] ?? style}
       </Text>
     </Pressable>
   );
